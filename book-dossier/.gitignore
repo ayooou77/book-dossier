@@ -1,9 +1,0 @@
-《*》-*.html
-《*》-*.md
-*.docx
-*.pdf
-
-.DS_Store
-Thumbs.db
-__pycache__/
-*.pyc
