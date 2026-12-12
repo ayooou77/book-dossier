@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>《{{书名}}》卡片组</title>
+<style>
+  /* === 设计层：换书时用 palette.py 输出整段替换（这里只用到其中一部分变量） === */
+  :root{
+    --surface:#FCFCFC; --ink:#1E1B17; --ink-2:#716B62;
+    --primary:#8E6534; --primary-soft:#F3EEE7; --primary-deep:#65431B; --line:#E9E5E0;
+    --seg-2:#B68F60; --seg-3:#C9B899;
+    /* 卡片底色：比正文纸底更暖一点，分享出去不刺眼 */
+    --paper:#FAF8F4; --board:#EBE7E0;
+  }
+  /* === 结构常量：不要改 === */
+  :root{
+    --serif:Georgia,"Songti SC","Source Han Serif SC","SimSun",serif;
+    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;-webkit-font-smoothing:antialiased}
+  body{margin:0;background:var(--board);font-family:var(--serif);color:var(--ink);padding:40px 24px 80px}
+  .hint{max-width:1200px;margin:0 auto 26px;font-family:var(--sans);font-size:13px;color:var(--ink-2);
+    line-height:1.8;border-left:3px solid var(--primary);padding-left:14px}
+  .hint b{color:var(--ink)}
+  .board{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,375px);gap:26px;justify-content:center}
+
+  .card{width:375px;height:500px;background:var(--paper);border:1px solid var(--line);
+    padding:30px 28px;position:relative;overflow:hidden;display:flex;flex-direction:column;
+    box-shadow:0 1px 2px rgba(0,0,0,.04),0 14px 30px -22px rgba(0,0,0,.5)}
+  .card::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;
+    background:linear-gradient(90deg,var(--primary),var(--seg-2) 55%,var(--seg-3))}
+  .card .num{position:absolute;top:20px;right:22px;font-family:var(--mono);font-size:11px;
+    letter-spacing:.12em;color:var(--ink-2);opacity:.7}
+  .card .kicker{font-family:var(--mono);font-size:9.5px;letter-spacing:.2em;color:var(--primary);
+    text-transform:uppercase;margin-bottom:14px}
+
+  /* 01 封面卡 */
+  .cover-card{align-items:center;justify-content:center;text-align:center;gap:18px}
+  .plate{position:relative}
+  .cv{width:150px;aspect-ratio:1000/1353;object-fit:cover;display:block;
+    box-shadow:0 10px 28px -14px rgba(0,0,0,.55)}
+  .cv-fallback{display:none;width:150px;aspect-ratio:1000/1353;background:var(--primary-soft);
+    border:1px solid var(--line);align-items:flex-end;padding:14px;
+    font-size:17px;line-height:1.4;color:var(--primary-deep);text-align:left}
+  .plate.no-cover .cv{display:none}
+  .plate.no-cover .cv-fallback{display:flex}
+  .cover-card .cv-q{font-size:17px;line-height:1.7;color:var(--primary-deep);padding:0 6px}
+  .cover-card .bt{font-size:13px;color:var(--ink-2);font-family:var(--sans)}
+
+  /* 02 读前定调卡 */
+  .badge{display:inline-flex;align-items:center;gap:6px;font-family:var(--sans);font-size:11px;
+    letter-spacing:.1em;color:var(--primary);font-weight:600;margin-bottom:12px}
+  .badge::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--primary)}
+  .big{font-size:21px;line-height:1.5;font-weight:600}
+  .lede{font-size:13px;line-height:1.85;color:var(--ink-2);margin-top:10px}
+  .duo{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
+  .duo .k{font-family:var(--sans);font-size:11px;color:var(--ink-2);margin-bottom:4px}
+  .duo .v{font-size:11.5px;line-height:1.7}
+
+  /* 03–06 takeaway 卡 */
+  .tk-no{font-family:var(--mono);font-size:11px;color:var(--primary);margin-bottom:10px}
+  .tk-h{font-size:18px;line-height:1.6;font-weight:600}
+  .tk-p{font-size:12.5px;line-height:1.8;color:var(--ink-2);margin-top:12px}
+  .tag{display:inline-block;font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;
+    padding:1px 6px;border:1px solid var(--primary);border-radius:2px;color:var(--primary-deep);
+    background:var(--primary-soft);vertical-align:3px;margin-left:5px}
+  .tk-src{margin-top:auto;font-family:var(--mono);font-size:11px;color:var(--ink-2)}
+
+  /* 07 金句卡 */
+  .quote-card{justify-content:center}
+  .mark{font-size:52px;line-height:.5;color:var(--primary);opacity:.32;margin-bottom:6px}
+  .quote-card blockquote{margin:0;font-size:20px;line-height:1.72;text-indent:-.4em}
+  .quote-card .why{font-size:12px;line-height:1.8;color:var(--ink-2);margin-top:16px}
+  .quote-card .src{margin-top:auto;font-family:var(--mono);font-size:11px;color:var(--ink-2)}
+
+  /* 08 雷达卡 */
+  .radar-card svg{width:100%;height:auto;display:block}
+  .grid{fill:none;stroke:var(--line);stroke-width:1}
+  .axis{stroke:var(--line);stroke-width:1}
+  .poly{fill:var(--primary-soft);stroke:var(--primary);stroke-width:1.6}
+  .pt{fill:var(--primary)}
+  .lbl{font-family:var(--sans);font-size:9.5px;fill:var(--ink-2)}
+  .val{font-family:var(--mono);font-size:9px;fill:var(--primary)}
+  .plat{margin-top:auto;font-family:var(--sans);font-size:11px;color:var(--ink-2);
+    display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px}
+  .plat b{font-family:var(--serif);color:var(--ink);font-size:13px}
+
+  /* 09 问题卡 */
+  .q{padding-left:20px;position:relative;font-size:13px;line-height:1.8;margin:0 0 14px}
+  .q::before{content:"";position:absolute;left:0;top:9px;width:8px;height:1px;background:var(--primary)}
+  .q .lv{display:block;font-family:var(--mono);font-size:9px;letter-spacing:.14em;color:var(--primary);margin-bottom:2px}
+  .foot{margin-top:auto;font-family:var(--mono);font-size:9.5px;color:var(--ink-2);border-top:1px solid var(--line);padding-top:10px}
+</style>
+</head>
+<body>
+
+<!-- 模板说明（渲染不显示，也不会漏到成品上）
+  九张竖版卡，顺序固定：封面 → 读前定调 → 4–6 张留存之物 → 句读留痕 → 书性画像 → 留白与追问
+  张数随 L2-a 的条数增减（5 条结论就出 5 张），其余不变。
+  封面卡没有真图时自动落到 .cv-fallback，不许留破图。 -->
+
+<div class="board">
+
+  <!-- 01 封面卡 -->
+  <article class="card cover-card">
+    <span class="num">01</span>
+    <div class="plate" id="plate01">
+      <img class="cv" src="{{COVER_BASE64}}" alt="《{{书名}}》封面"
+           onerror="document.getElementById('plate01').classList.add('no-cover')">
+      <div class="cv-fallback">{{书名}}</div>
+    </div>
+    <p class="cv-q">{{腰封句}}</p>
+    <p class="bt">{{作者}} · {{出版社}} {{年}}</p>
+  </article>
+
+  <!-- 02 读前定调卡 -->
+  <article class="card">
+    <span class="num">02</span>
+    <div class="badge">{{阅读定调：值得慢读 / 适合跳读 / 建议深读}}</div>
+    <h2 class="big">{{核心看点，≤40 字}}</h2>
+    <p class="lede">{{导读短评 2–3 句：质地、体感、它真正触碰的问题}}</p>
+    <div class="duo">
+      <div><div class="k">读者画像</div><div class="v">{{2–3 句，只写合拍的读者}}</div></div>
+      <div><div class="k">落地场景</div><div class="v">{{读完能回应的一个具体问题}}</div></div>
+    </div>
+  </article>
+
+  <!-- 03–06 四条 takeaway（按实际条数增减） -->
+  <article class="card">
+    <span class="num">03</span>
+    <div class="tk-no">TAKEAWAY 01</div>
+    <h2 class="tk-h">{{结论：一句话，可被反驳}}<span class="tag">反直觉</span></h2>
+    <p class="tk-p">{{凭什么：作者靠什么撑住它}}</p>
+    <div class="tk-src">{{部分 · 章}}</div>
+  </article>
+
+  <article class="card">
+    <span class="num">04</span>
+    <div class="tk-no">TAKEAWAY 02</div>
+    <h2 class="tk-h">{{结论}}</h2>
+    <p class="tk-p">{{凭什么}}</p>
+    <div class="tk-src">{{出处}}</div>
+  </article>
+
+  <article class="card">
+    <span class="num">05</span>
+    <div class="tk-no">TAKEAWAY 03</div>
+    <h2 class="tk-h">{{结论}}</h2>
+    <p class="tk-p">{{凭什么}}</p>
+    <div class="tk-src">{{出处}}</div>
+  </article>
+
+  <article class="card">
+    <span class="num">06</span>
+    <div class="tk-no">TAKEAWAY 04</div>
+    <h2 class="tk-h">{{结论}}</h2>
+    <p class="tk-p">{{凭什么}}</p>
+    <div class="tk-src">{{出处}}</div>
+  </article>
+
+  <!-- 07 金句卡 -->
+  <article class="card quote-card">
+    <span class="num">07</span>
+    <div class="mark">“</div>
+    <blockquote>{{金句：逐字，去掉上下文仍成立}}</blockquote>
+    <p class="why">{{为什么会被记住，≤30 字}}</p>
+    <div class="src">{{部分 · 章}} · {{论证类 / 语言类}}</div>
+  </article>
+
+  <!-- 08 雷达卡：坐标换算见 dossier-template 的注释 -->
+  <article class="card radar-card">
+    <span class="num">08</span>
+    <div class="kicker">书性画像</div>
+    <svg viewBox="-160 -150 320 300" role="img" aria-label="六维评分：{{六维分值}}">
+      <polygon class="grid" points="0,-110 95.3,-55 95.3,55 0,110 -95.3,55 -95.3,-55"></polygon>
+      <polygon class="grid" points="0,-66 57.2,-33 57.2,33 0,66 -57.2,33 -57.2,-33"></polygon>
+      <polygon class="grid" points="0,-22 19.1,-11 19.1,11 0,22 -19.1,11 -19.1,-11"></polygon>
+      <line class="axis" x1="0" y1="0" x2="0" y2="-110"></line>
+      <line class="axis" x1="0" y1="0" x2="95.3" y2="-55"></line>
+      <line class="axis" x1="0" y1="0" x2="95.3" y2="55"></line>
+      <line class="axis" x1="0" y1="0" x2="0" y2="110"></line>
+      <line class="axis" x1="0" y1="0" x2="-95.3" y2="55"></line>
+      <line class="axis" x1="0" y1="0" x2="-95.3" y2="-55"></line>
+      <polygon class="poly" points="{{六个顶点}}"></polygon>
+      <circle class="pt" cx="0" cy="{{轴0}}"></circle>
+      <circle class="pt" cx="{{轴1x}}" cy="{{轴1y}}"></circle>
+      <circle class="pt" cx="{{轴2x}}" cy="{{轴2y}}"></circle>
+      <circle class="pt" cx="0" cy="{{轴3}}"></circle>
+      <circle class="pt" cx="{{轴4x}}" cy="{{轴4y}}"></circle>
+      <circle class="pt" cx="{{轴5x}}" cy="{{轴5y}}"></circle>
+      <text class="lbl" x="0" y="-118" text-anchor="middle">可读性<tspan class="val" dx="4">{{分}}</tspan></text>
+      <text class="lbl" x="101" y="-58" text-anchor="start">信息密度<tspan class="val" dx="4">{{分}}</tspan></text>
+      <text class="lbl" x="101" y="64" text-anchor="start">论证强度<tspan class="val" dx="4">{{分}}</tspan></text>
+      <text class="lbl" x="0" y="124" text-anchor="middle">文笔<tspan class="val" dx="4">{{分}}</tspan></text>
+      <text class="lbl" x="-101" y="64" text-anchor="end">实用性<tspan class="val" dx="-4">{{分}}</tspan></text>
+      <text class="lbl" x="-101" y="-58" text-anchor="end">思想性<tspan class="val" dx="-4">{{分}}</tspan></text>
+    </svg>
+    <!-- 只列取到的渠道；取不到的不显示 -->
+    <div class="plat"><span>豆瓣 <b>{{分}}</b></span><span>{{人数}} 人评</span></div>
+  </article>
+
+  <!-- 09 问题卡 -->
+  <article class="card">
+    <span class="num">09</span>
+    <div class="kicker">读完再想</div>
+    <p class="q"><span class="lv">事实层</span>{{问证据或条件}}</p>
+    <p class="q"><span class="lv">解释层</span>{{问论证为何成立}}</p>
+    <p class="q"><span class="lv">迁移层</span>{{落到你的具体处境}}</p>
+    <div class="foot">book-dossier · {{书名}} · {{YYYY-MM-DD}}</div>
+  </article>
+
+</div>
+</body>
+</html>

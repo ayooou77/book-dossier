@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-motif="rule">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>《{{书名}}》读书档案</title>
+<script>
+document.documentElement.className="js";
+/* 主题在首帧前落定，避免白闪；localStorage 不可用时静默跳过 */
+try{var _bt=localStorage.getItem("bd:"+document.title+":theme");if(_bt)document.documentElement.setAttribute("data-theme",_bt)}catch(e){}
+</script>
+<style>
+/* ============================================================
+   设计层（样例：石墨与铅笔黄）。换书时用 palette.py 的输出整段替换这一段，组件 CSS 不要动
+   ============================================================ */
+:root{
+  --bg:#F6F5F4; --surface:#FCFCFC; --ink:#1E1B17; --ink-2:#716B62;
+  --primary:#8E6534; --primary-soft:#F3EEE7; --primary-deep:#65431B; --tan:#B1AD81; --line:#E9E5E0;
+  --seg-1:#8E6534; --seg-2:#B68F60; --seg-3:#C9B899;
+  --font-body:var(--serif); --fs-body:17px; --lh-body:1.82; --measure:34em; --mod-gap:44px;
+  --grain:0;
+  --sh-card:0 1px 2px rgba(22,24,29,.05), 0 16px 32px -24px rgba(22,24,29,.6);
+  --sh-cover:0 1px 1px rgba(22,24,29,.10), 0 3px 6px rgba(22,24,29,.10), 0 22px 40px -26px rgba(22,24,29,.75);
+}
+html[data-theme="dark"]{
+  --bg:#171411; --surface:#27231E; --ink:#EBEAE7; --ink-2:#B3A99E;
+  --primary:#D3BDA1; --primary-soft:#3C3328; --primary-deep:#CE9755; --tan:#848052; --line:#433D35;
+  --seg-1:#D3BDA1; --seg-2:#988267; --seg-3:#6D6452;
+  --sh-card:0 1px 2px rgba(0,0,0,.5), 0 16px 32px -24px rgba(0,0,0,.9);
+  --sh-cover:0 2px 4px rgba(0,0,0,.6), 0 22px 40px -26px rgba(0,0,0,1);
+}
+@media (prefers-color-scheme: dark){
+  html:not([data-theme="light"]):not([data-theme="dark"]){
+    --bg:#171411; --surface:#27231E; --ink:#EBEAE7; --ink-2:#B3A99E;
+    --primary:#D3BDA1; --primary-soft:#3C3328; --primary-deep:#CE9755; --tan:#848052; --line:#433D35;
+  }
+}
+/* ============================================================
+   结构常量 · 永不随书改变
+   ============================================================ */
+:root{
+  --serif:Georgia,"Songti SC","Source Han Serif SC","SimSun",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:20px;--s6:24px;--s7:32px;--s8:40px;--s9:56px;--s10:76px;
+  --t-1:12px;--t-2:13.5px;--t-3:15px;--t-4:17px;--t-5:21px;--t-6:28px;--t-7:40px;--t-8:54px;
+  --ease:cubic-bezier(.2,.7,.3,1);
+  --dur-1:.16s;--dur-2:.26s;--dur-3:.5s;--dur-4:.9s;
+  --hit:44px;
+}
+@media (prefers-reduced-motion:reduce){
+  :root{--dur-1:0s;--dur-2:0s;--dur-3:0s;--dur-4:0s}
+  html{scroll-behavior:auto}
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:var(--sans);font-size:var(--t-4);line-height:1.7;
+  -webkit-font-smoothing:antialiased;overflow-x:clip;
+}
+h1,h2,h3,h4,p,ul,ol,figure,blockquote{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--primary);outline-offset:3px;border-radius:3px}
+::selection{background:var(--primary-soft);color:var(--ink)}
+.wrap{max-width:760px;margin:0 auto;padding:0 var(--s6)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* 颗粒层：材质真正落到屏幕上。--grain 是透明度，0 表示不用（干净纸、屏幕光） */
+body::after{
+  content:"";position:fixed;inset:0;z-index:1;pointer-events:none;
+  opacity:var(--grain);
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.86' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.55'/></svg>");
+  background-size:160px 160px;
+  mix-blend-mode:multiply;
+}
+html[data-theme="dark"] body::after{mix-blend-mode:screen;opacity:calc(var(--grain) * .7)}
+
+/* L2-b 备用图：九篇/多篇集的骨架矩阵（HTML 表格，不是 SVG）。
+   用于短篇集、散文集这类没有贯穿主角、画不了人物关系图的书。 */
+.matrix-wrap{overflow-x:auto;margin-top:var(--s2)}
+.matrix{width:100%;min-width:520px;border-collapse:collapse;font-size:var(--t-2);line-height:1.6}
+.matrix th{
+  font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--ink-2);
+  text-align:left;font-weight:400;padding:0 12px 10px 0;border-bottom:1px solid var(--line);
+}
+.matrix td{padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top;color:var(--ink-2)}
+.matrix td:first-child{font-family:var(--serif);font-size:var(--t-3);color:var(--ink);white-space:nowrap;padding-right:20px}
+.matrix td:nth-child(2){color:var(--ink)}
+.matrix tr:last-child td{border-bottom:0}
+@media (max-width:560px){
+  .matrix{min-width:0;font-size:13px}
+  .matrix th{padding-right:8px;font-size:11px}
+  .matrix td{padding:9px 8px 9px 0}
+  .matrix td:first-child{white-space:normal;padding-right:10px}
+}
+
+/* 母题 rule：铅笔那一笔。全页重复出现（标题下、分隔处、卡片顶） */
+.rule{height:1px;background:var(--line);position:relative;margin:0}
+.rule::after{content:"";position:absolute;left:0;top:0;width:72px;height:1px;background:var(--primary)}
+
+/* 顶部进度 */
+.progress{position:fixed;inset:0 0 auto 0;height:3px;z-index:60}
+.progress i{display:block;height:100%;width:0;background:var(--primary);transition:width .1s linear}
+
+/* 刊头 */
+.masthead{padding-top:var(--s7);padding-bottom:var(--s5);display:flex;align-items:center;justify-content:space-between;gap:var(--s4)}
+.masthead .brand{font-family:var(--mono);font-size:var(--t-1);letter-spacing:.18em;color:var(--ink-2);text-transform:uppercase}
+.masthead .brand b{color:var(--primary);font-weight:600}
+.tools{display:flex;gap:var(--s2);align-items:center}
+.iconbtn{
+  width:32px;height:32px;border-radius:50%;border:1px solid var(--line);color:var(--ink-2);
+  display:grid;place-items:center;font-size:13px;position:relative;background:var(--surface);
+  transition:border-color var(--dur-1),color var(--dur-1);
+}
+.iconbtn::before{content:"";position:absolute;inset:-6px}
+.iconbtn:hover{border-color:var(--primary);color:var(--primary)}
+.readcount{font-family:var(--mono);font-size:var(--t-1);color:var(--ink-2)}
+.readcount b{color:var(--primary)}
+
+/* L0 身份卡 */
+.identity{padding-top:var(--s6);padding-bottom:var(--s8)}
+.id-grid{display:grid;grid-template-columns:172px 1fr;gap:var(--s7);align-items:start}
+.bookplate{position:relative}
+.cover{
+  width:172px;aspect-ratio:1000/1353;display:block;object-fit:cover;
+  box-shadow:var(--sh-cover);border-radius:2px;
+}
+.cover-fallback{
+  display:none;width:172px;aspect-ratio:1000/1353;border-radius:2px;
+  background:linear-gradient(160deg,var(--primary-soft),var(--surface));
+  border:1px solid var(--line);padding:var(--s4);
+  font-family:var(--serif);font-size:var(--t-5);line-height:1.4;color:var(--primary-deep);
+  box-shadow:var(--sh-cover);
+}
+.bookplate.no-cover .cover{display:none}
+.bookplate.no-cover .cover-fallback{display:flex;align-items:flex-end}
+
+.meta-top{display:flex;align-items:center;gap:var(--s3);margin-bottom:var(--s3)}
+.aportrait{
+  width:38px;height:38px;border-radius:50%;overflow:hidden;flex:0 0 auto;
+  border:1px solid var(--line);background:var(--primary-soft);position:relative;
+}
+.aportrait img{width:100%;height:100%;object-fit:cover;display:block}
+.aportrait img[src=""]{display:none}
+.aportrait .initial{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font-family:var(--serif);font-size:16px;color:var(--primary-deep);
+}
+.author-line{font-size:var(--t-2);color:var(--ink-2);line-height:1.5}
+.author-line b{color:var(--ink);font-weight:600}
+h1.title{font-family:var(--serif);font-size:var(--t-7);line-height:1.18;font-weight:600;margin:var(--s2) 0 var(--s1)}
+.subtitle{font-family:var(--mono);font-size:var(--t-1);letter-spacing:.08em;color:var(--ink-2);text-transform:uppercase}
+
+.facts{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--s5);
+  margin-top:var(--s5);padding-top:var(--s4);border-top:1px solid var(--line);
+}
+.fact{display:flex;justify-content:space-between;gap:var(--s3);padding:5px 0;font-size:var(--t-2)}
+.fact dt{color:var(--ink-2);white-space:nowrap;margin:0}
+.fact dd{margin:0;text-align:right;color:var(--ink)}
+.fact.wide{grid-column:1/-1;padding-top:9px;border-top:1px dashed var(--line)}
+.scores{display:flex;gap:var(--s5);margin-top:var(--s4);flex-wrap:wrap;align-items:baseline}
+.score{display:inline-flex;align-items:baseline;gap:6px;font-size:var(--t-1);color:var(--ink-2)}
+.score b{font-family:var(--serif);font-size:var(--t-5);color:var(--ink);font-weight:600;line-height:1}
+.score+.score{padding-left:var(--s5);border-left:1px solid var(--line)}
+
+/* 腰封 */
+.bellyband{
+  background:var(--primary-soft);border-left:3px solid var(--primary);
+  padding:var(--s6) var(--s6) var(--s6) var(--s7);margin:var(--s6) 0 0;
+  position:relative;
+}
+.bellyband p{
+  font-family:var(--serif);font-size:var(--t-5);line-height:1.62;color:var(--primary-deep);
+  font-weight:600;letter-spacing:.01em;text-wrap:balance;
+}
+
+/* 目录（吸顶） */
+.toc{
+  position:sticky;top:0;z-index:40;background:var(--bg);overflow-x:clip;
+  border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+}
+.toc ul{
+  display:flex;gap:2px;list-style:none;padding:var(--s2) var(--s6);margin:0 auto;max-width:760px;
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+}
+.toc ul::-webkit-scrollbar{display:none}
+/* 目录边缘渐隐：暗示还能横滑；滚到末尾自动撤掉，最后一项不会被永久糊住 */
+.toc ul{
+  -webkit-mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 36px),transparent 100%);
+  mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 36px),transparent 100%);
+}
+.toc ul.at-end{-webkit-mask-image:none;mask-image:none}
+.toc ul.at-start:not(.at-end){
+  -webkit-mask-image:linear-gradient(to right,transparent 0,#000 26px,#000 calc(100% - 36px),transparent 100%);
+  mask-image:linear-gradient(to right,transparent 0,#000 26px,#000 calc(100% - 36px),transparent 100%);
+}
+
+.toc a{
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:3px;
+  font-size:var(--t-1);color:var(--ink-2);text-decoration:none;white-space:nowrap;
+  min-height:36px;transition:background var(--dur-1),color var(--dur-1);
+}
+.toc a em{
+  font-family:var(--serif);font-style:normal;font-size:11px;letter-spacing:.1em;
+  color:var(--primary);opacity:.78;
+}
+.toc a em::after{content:"·";margin-left:6px;font-family:var(--sans);opacity:.4}
+.toc a span{letter-spacing:.02em}
+.toc a:hover{background:var(--primary-soft);color:var(--ink)}
+/* 宽屏把导航条放宽到 900：八项刚好放下，不出现半截罗马数字 */
+@media (min-width:1080px){
+  .toc ul{max-width:900px}
+}
+
+.toc a[aria-current="true"]{background:var(--primary);color:var(--bg)}
+.toc a[aria-current="true"] em{color:var(--bg);opacity:.8}
+
+/* 模块通用：悬挂编号 */
+.mod{padding:var(--mod-gap) 0;scroll-margin-top:56px;position:relative}
+.mod-head{display:flex;gap:var(--s4);align-items:flex-start;margin-bottom:var(--s5)}
+.no{
+  font-family:var(--serif);font-size:var(--t-2);color:var(--primary);letter-spacing:.08em;
+  flex:0 0 44px;padding-top:3px;position:relative;min-width:44px;
+}
+.no::after{content:"";position:absolute;left:0;top:26px;width:16px;height:1px;background:var(--primary);opacity:.4}
+.no.done::after{background:var(--primary);opacity:1;width:26px}
+.no .dot{
+  position:absolute;left:-9px;top:50%;width:5px;height:5px;border-radius:50%;
+  background:var(--primary);opacity:0;transform:translateY(-50%);transition:opacity var(--dur-2);
+}
+.no[data-read="1"] .dot{opacity:1}
+.mod-head h2{font-family:var(--serif);font-size:var(--t-6);line-height:1.25;font-weight:600;letter-spacing:-.005em}
+.mod-head .note{font-family:var(--sans);font-size:var(--t-1);color:var(--ink-2);margin-top:3px;line-height:1.6}
+.body{font-family:var(--font-body);font-size:var(--fs-body);line-height:var(--lh-body);max-width:var(--measure)}
+.body p+p{margin-top:var(--s4)}
+
+/* L1-b 判决书 */
+.verdict{border:1px solid var(--line);border-top:2px solid var(--primary);background:var(--surface);padding:var(--s6)}
+.verdict-badge{
+  display:inline-flex;align-items:center;gap:7px;font-size:var(--t-1);letter-spacing:.1em;
+  color:var(--primary);font-weight:600;margin-bottom:var(--s3);
+}
+.verdict-badge::before{content:"";width:6px;height:6px;background:var(--primary);border-radius:50%}
+.verdict h3{font-family:var(--serif);font-size:var(--t-5);font-weight:600;margin-bottom:var(--s2)}
+.verdict .reason{font-size:var(--t-3);color:var(--ink-2);line-height:1.75}
+.vgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s4);margin-top:var(--s5);padding-top:var(--s4);border-top:1px solid var(--line)}
+.vcell.wide{grid-column:1/-1;padding-bottom:var(--s4);border-bottom:1px dashed var(--line)}
+.vcell .k{font-size:var(--t-1);color:var(--ink-2);margin-bottom:3px;letter-spacing:.04em}
+.vcell .v{font-size:var(--t-2);line-height:1.7}
+.chapters{display:flex;flex-direction:column;gap:6px;margin-top:var(--s2)}
+.ch{display:flex;gap:9px;font-size:var(--t-2);line-height:1.6}
+.ch b{font-family:var(--mono);font-size:var(--t-1);color:var(--primary);flex:0 0 auto;padding-top:2px}
+
+/* L2-a takeaway */
+.tk{list-style:none;padding:0;counter-reset:tk}
+.tk>li{
+  counter-increment:tk;position:relative;padding:var(--s4) 0 var(--s4) var(--s7);
+  border-bottom:1px solid var(--line);
+}
+.tk>li:last-child{border-bottom:0}
+.tk>li::before{
+  content:counter(tk,decimal-leading-zero);position:absolute;left:0;top:var(--s4);
+  font-family:var(--mono);font-size:var(--t-1);color:var(--primary);opacity:.75;
+}
+.tk .concl{font-family:var(--font-body);font-size:var(--t-4);line-height:1.65;font-weight:600;color:var(--ink)}
+.tk .expl{font-size:var(--t-2);color:var(--ink-2);line-height:1.75;margin-top:5px;max-width:32em}
+.tk .src{font-family:var(--mono);font-size:11px;color:var(--ink-2);opacity:.8;margin-top:6px}
+.tag{
+  display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:.06em;
+  padding:1px 6px;border-radius:2px;vertical-align:2px;margin-left:6px;
+  border:1px solid var(--seg-3);color:var(--ink-2);
+}
+.tag.back{background:var(--primary-soft);color:var(--primary-deep);border-color:var(--primary)}
+
+/* L2-b 体裁图：容器统一叫 .specimen，换体裁只换 <svg> 内部。
+   节点 .snode / 连线 .sedge / 证据框 .sev / 叶子 .sleaf / 关键 .skey / 元信息 .smeta。
+   不许再出现 .chain / .cnode 这类旧名。 */
+.specimen{
+  border:1px solid var(--line);background:var(--surface);padding:var(--s5) var(--s4) var(--s3);
+}
+.specimen svg{width:100%;height:auto;display:block}
+.specimen .cap{font-size:11px;color:var(--ink-2);margin-top:var(--s2);line-height:1.6;font-family:var(--sans)}
+
+/* 通用节点：圆角卡片，标题 + 副题两行 */
+.snode rect{fill:var(--surface);stroke:var(--line);stroke-width:1}
+.snode text{font-family:var(--sans);font-size:12px;fill:var(--ink-2)}
+.snode text.nm{font-size:13px;fill:var(--ink);font-weight:600}
+
+/* 核心节点：主色软底，最粗 */
+.snode.core rect{fill:var(--primary-soft);stroke:var(--primary);stroke-width:1.4}
+.snode.core text.nm{fill:var(--primary-deep);font-size:14px}
+
+/* 关键节点：白底 + 主色描边，用于「必须被记住」的那一格 */
+.snode.key rect{fill:var(--surface);stroke:var(--primary);stroke-width:1.4}
+.snode.key text.nm{fill:var(--primary-deep);font-size:13px}
+
+/* 叶子节点：更小、更浅，用于末端结论 / 子概念 / 单个实验 */
+.sleaf rect{fill:var(--surface);stroke:var(--line);stroke-width:.8;rx:3}
+.sleaf text{font-family:var(--sans);font-size:11px;fill:var(--ink-2)}
+.sleaf text.nm{font-size:12px;fill:var(--ink);font-weight:600}
+
+/* 证据框：虚线，可放两行「证据名 + 它证明/否定了什么」 */
+.sev rect{fill:var(--bg);stroke:var(--line);stroke-width:.8;stroke-dasharray:3 3}
+.sev text{font-family:var(--sans);font-size:11px;fill:var(--ink-2)}
+.sev text.nm{font-size:11px;fill:var(--ink);font-weight:600}
+
+/* 元信息标签：挂在节点或连线旁的小字（材料依据 / 判断分支 / 视角 / 年代） */
+.smeta{font-family:var(--mono);font-size:10px;fill:var(--ink-2);opacity:.75;letter-spacing:.04em}
+
+/* 连线 */
+.sedge{stroke:var(--primary);stroke-opacity:.3;stroke-width:1;fill:none}
+/* 语义连线：带箭头，用于「推导出」「导致」这类方向性关系 */
+.sedge.dir{stroke-opacity:.5;stroke-width:1.2;marker-end:url(#arr)}
+/* 弱连线：用于「人物之间没有信息流动」这类被画出的否定关系 */
+.sedge.weak{stroke:var(--ink-2);stroke-opacity:.35;stroke-width:1;stroke-dasharray:2 4;fill:none}
+/* 连线标签：线上小字，标注关系语义 */
+.sedgelabel{font-family:var(--mono);font-size:9.5px;fill:var(--ink-2);opacity:.8;letter-spacing:.02em}
+
+/* L3 金句卡 */
+.quotes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s4)}
+.qcard{
+  position:relative;background:var(--surface);border:1px solid var(--line);
+  padding:var(--s6) var(--s5) var(--s5);display:flex;flex-direction:column;gap:var(--s3);
+  box-shadow:var(--sh-card);transition:transform var(--dur-2) var(--ease),box-shadow var(--dur-2);
+}
+.qcard::before{
+  content:"";position:absolute;left:0;right:0;top:0;height:3px;
+  background:linear-gradient(90deg,var(--primary),var(--seg-2) 60%,var(--seg-3));transform-origin:left;
+}
+html.js .qcard::before{transform:scaleX(0);transition:transform var(--dur-4) var(--ease)}
+html.js .qcard.is-in::before{transform:scaleX(1)}
+.qcard.main{grid-column:1/-1;padding:var(--s7) var(--s6)}
+.qcard .mark{
+  font-family:var(--serif);font-size:32px;line-height:.6;color:var(--primary);opacity:.34;
+  position:absolute;left:var(--s5);top:var(--s5);
+}
+.qcard.main .mark{left:var(--s6);top:var(--s6);font-size:44px}
+.qcard blockquote{
+  font-family:var(--serif);font-size:var(--t-4);line-height:1.72;color:var(--ink);
+  padding-left:var(--s5);text-indent:-.4em;
+}
+.qcard.main blockquote{font-size:var(--t-5);line-height:1.66}
+.qcard .why{font-size:var(--t-2);color:var(--ink-2);line-height:1.7;padding-left:var(--s5)}
+.qcard .foot{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;padding-left:var(--s5);margin-top:auto}
+.qcard .cite{font-family:var(--mono);font-size:10.5px;color:var(--ink-2);opacity:.85}
+.pin{
+  margin-left:auto;font-size:10.5px;font-family:var(--mono);color:var(--ink-2);
+  border:1px solid var(--line);border-radius:2px;padding:3px 8px;position:relative;
+  transition:all var(--dur-1);
+}
+.pin::before{content:"";position:absolute;inset:-8px}
+.pin:hover{border-color:var(--primary);color:var(--primary)}
+.pin[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:var(--bg)}
+.qcard.pinned{order:-1;border-color:var(--primary)}
+
+/* L4-a 书评段 */
+.reviews{display:flex;flex-direction:column;gap:var(--s6)}
+.review{border-left:2px solid var(--line);padding-left:var(--s5)}
+.review.neg{border-left:2px dashed var(--seg-2)}
+.review.pos{border-left:2px solid var(--primary)}
+.review p{font-family:var(--font-body);font-size:var(--t-3);line-height:1.85;color:var(--ink);max-width:32em}
+.review .sign{display:flex;align-items:baseline;gap:var(--s2);margin-top:var(--s2);flex-wrap:wrap}
+.review .who{font-family:var(--mono);font-size:10.5px;color:var(--ink-2)}
+.review .camp{font-size:var(--t-1);color:var(--primary);font-weight:600}
+.review .camp::before{content:"｜"}
+
+/* L4-b 雷达 */
+.radar-wrap{display:grid;grid-template-columns:minmax(280px,368px) 1fr;gap:var(--s6);align-items:center}
+.radar svg{width:100%;height:auto;display:block;overflow:visible}
+.radar .grid{fill:none;stroke:var(--line);stroke-width:1}
+.radar .axis{stroke:var(--line);stroke-width:1}
+.radar .poly{fill:var(--primary);fill-opacity:.18;stroke:var(--primary);stroke-width:1.6}
+.radar .pt{fill:var(--primary)}
+.radar .lbl{font-family:var(--sans);font-size:11px;fill:var(--ink-2)}
+.radar .val{font-family:var(--mono);font-size:10.5px;fill:var(--primary)}
+.plat{border:1px solid var(--line);background:var(--surface);padding:var(--s4)}
+.plat h4{font-size:var(--t-1);color:var(--ink-2);letter-spacing:.06em;margin-bottom:var(--s2);font-weight:600}
+.prow{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"n v" "n m";gap:0 var(--s3);padding:9px 0;border-top:1px solid var(--line)}
+.prow .pn{grid-area:n;align-self:center;font-size:var(--t-1);color:var(--ink-2)}
+.prow .pv{grid-area:v;font-family:var(--serif);font-size:var(--t-4);font-weight:600;line-height:1.2}
+.prow .pm{grid-area:m;font-size:10.5px;color:var(--ink-2);line-height:1.5}
+.prow.miss .pv{font-family:var(--sans);font-size:var(--t-2);color:var(--ink-2);font-weight:400;align-self:center}
+.caption{font-size:11px;color:var(--ink-2);margin-top:var(--s3);line-height:1.65;font-family:var(--sans)}
+.scorelist{list-style:none;padding:0;margin:var(--s5) 0 0;display:grid;gap:5px;font-size:var(--t-1)}
+.scorelist li{display:flex;gap:var(--s2);color:var(--ink-2);line-height:1.6;border-bottom:1px dashed var(--line);padding-bottom:4px}
+.scorelist b{font-family:var(--mono);color:var(--primary);flex:0 0 auto;font-weight:600}
+
+/* L5 问题 */
+.qsets{display:flex;flex-direction:column;gap:var(--s5)}
+.qset{border-top:1px solid var(--line);padding-top:var(--s3)}
+.qset .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--primary);margin-bottom:var(--s2)}
+.qset ol{margin:0;padding-left:1.3em;font-family:var(--font-body);font-size:var(--t-3);line-height:1.85}
+.qset li+li{margin-top:3px}
+
+/* L6 可信度 */
+.trust{border:1px solid var(--line);background:var(--surface);padding:var(--s5)}
+.trust h3{font-size:var(--t-1);letter-spacing:.1em;color:var(--ink-2);margin-bottom:var(--s3);font-weight:600}
+.trust dl{display:grid;grid-template-columns:84px 1fr;gap:6px var(--s3);margin:0;font-size:var(--t-1);line-height:1.7}
+.trust dt{color:var(--ink-2);font-family:var(--mono)}
+.trust dd{margin:0;color:var(--ink)}
+.trust dd .warn{color:var(--primary-deep);font-weight:600}
+.trust a{color:var(--primary)}
+
+.footer{padding-top:var(--s8);padding-bottom:var(--s10);border-top:1px solid var(--line);margin-top:var(--s6)}
+.footer p{font-size:var(--t-1);color:var(--ink-2);line-height:1.8}
+.totop{position:fixed;right:var(--s5);bottom:var(--s5);width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity var(--dur-2);z-index:50}
+.totop.on{opacity:1;pointer-events:auto}
+
+/* 入场 */
+html.js .rv{opacity:0;transform:translateY(10px);transition:opacity var(--dur-3) var(--ease),transform var(--dur-3) var(--ease)}
+html.js .rv.in{opacity:1;transform:none}
+
+/* 打印与导出 PDF：任何未触发的入场动效都要落定，否则打印出半透明页面 */
+@media print{
+  html.js .rv,html.js .qcard::before{opacity:1!important;transform:none!important}
+  .progress,.toc,.tools,#toTop{display:none!important}
+}
+
+/* 深色下把 10–10.5px 的微标签统一提到 11px 并取消透明度，否则暗底上糊成一片 */
+html[data-theme="dark"] .toc a em,
+html[data-theme="dark"] .tag,
+html[data-theme="dark"] .qcard .cite,
+html[data-theme="dark"] .review .who,
+html[data-theme="dark"] .prow .pm,
+html[data-theme="dark"] .qset .k,
+html[data-theme="dark"] .radar .val,
+html[data-theme="dark"] .pin,
+html[data-theme="dark"] .toc a{font-size:11px;opacity:1}
+
+@media (max-width:720px){
+  .id-grid{grid-template-columns:1fr;gap:var(--s5)}
+  .bookplate{align-self:start}
+  .cover,.cover-fallback{width:132px}
+  h1.title{font-size:var(--t-6)}
+  .facts{grid-template-columns:1fr}
+  .fact{flex-direction:column;align-items:flex-start;gap:0}
+  .fact dd{text-align:left}
+  .cover,.cover-fallback{width:150px}
+  .radar-wrap{grid-template-columns:1fr}
+  .quotes{grid-template-columns:1fr}
+  .qcard.main{padding:var(--s6) var(--s5)}
+  .vgrid{grid-template-columns:1fr}
+  .bellyband{padding-left:var(--s6)}
+  .toc a{font-size:10.5px;padding:5px 9px}
+  .mod{padding:var(--s7) 0}
+  .trust dl{grid-template-columns:1fr}
+  .trust dt{margin-top:4px}
+}
+
+/* ===== 重型四层图谱（范式 7）：缩放 / 全屏 / 大纲 / 节点高亮 ===== */
+.deep-map{position:relative}
+.map-tools{display:flex;gap:6px;justify-content:flex-end;margin-bottom:var(--s2);flex-wrap:wrap}
+.map-tools button{font-family:var(--sans);font-size:11.5px;color:var(--ink-2);background:var(--surface);
+  border:1px solid var(--line);border-radius:3px;padding:4px 10px;cursor:pointer;min-height:32px}
+.map-tools button:hover{color:var(--primary);border-color:var(--primary)}
+.map-canvas{overflow:auto;background:var(--surface);touch-action:pan-x pan-y;max-height:600px;
+  border:1px solid var(--line)}
+.map-canvas.is-full{position:fixed;inset:0;z-index:80;max-height:none;background:var(--bg);padding:var(--s6)}
+.map-canvas svg{display:block;margin:0 auto;transform-origin:0 0;width:900px;max-width:none;
+  transition:transform var(--dur-2) var(--ease)}
+.map-outline pre{font-family:var(--mono);font-size:12px;line-height:1.9;white-space:pre-wrap;
+  background:var(--surface);border:1px solid var(--line);padding:var(--s4);margin:0;overflow-x:auto}
+.deep-map[data-focus] .snode:not(.is-lit),
+.deep-map[data-focus] .sleaf:not(.is-lit),
+.deep-map[data-focus] .sev:not(.is-lit){opacity:.3}
+.deep-map[data-focus] .snode.is-lit,
+.deep-map[data-focus] .sleaf.is-lit,
+.deep-map[data-focus] .sev.is-lit{opacity:1}
+.deep-map[data-focus] .sedge{stroke-opacity:.12}
+.deep-map[data-focus] .sedge.is-lit{stroke-opacity:.8;stroke-width:1.6}
+.deep-map .snode,.deep-map .sleaf,.deep-map .sev{cursor:pointer}
+@media (prefers-reduced-motion:reduce){.map-canvas svg{transition:none}}
+
+</style>
+</head>
+<body>
+
+<!--
+  ============================================================
+  生成时删掉这段注释。
+  1. 只替换两处：① 上面第一个 :root（设计层，用 palette.py 输出整段替换）
+     ② 下面的 {{占位符}}。第二个 :root（结构常量层）永远不动。
+  2. 模块顺序固定：L0 / L1-a / L1-b / L2-a / L2-b / L3 / L4-a / L4-b / L5 / L6。
+  3. 条数纪律：takeaway 5–8 条（文学 3–4 项技法、工具书 5–7 步）；
+     金句 5–8 张；书评 4–6 段且正反各半；问题 4–6 个三层递进。
+  4. 阅读时长对外只写生活化比喻，原始分钟数写进 #m0 的 data-minutes。
+  5. 两个 <img> 的 onerror 与 cover-fallback / .aportrait .initial 是兜底层，不许删。
+  ============================================================
+-->
+
+<div class="progress" aria-hidden="true"><i id="prog"></i></div>
+
+<header class="wrap masthead">
+  <div class="brand">读书档案 · <b>book dossier</b></div>
+  <div class="tools">
+    <span class="readcount">已读 <b id="rc">0</b>/<span id="rcT">8</span></span>
+    <button class="iconbtn" id="themeBtn" aria-label="切换深浅色" title="切换深浅色">◐</button>
+  </div>
+</header>
+
+<!-- ========== L0 身份卡 ========== -->
+<section class="wrap identity" id="m0" data-mod data-minutes="{{分钟数：只作元数据，不显示}}">
+  <div class="id-grid">
+    <div class="bookplate" id="plate">
+      <!-- 书封：豆瓣优先 → 微信读书 / Google Books / Open Library / 出版社官网 → 全失败走 .cover-fallback -->
+      <img class="cover" id="coverImg" alt="《{{书名}}》{{版本}}封面" src="{{COVER_BASE64}}">
+      <div class="cover-fallback">{{书名}}<br><small style="font-size:11px;opacity:.7">{{原文书名}}</small></div>
+    </div>
+    <div>
+      <div class="meta-top">
+        <div class="aportrait" title="{{作者}}">
+          <img alt="{{作者}}" src="{{PORTRAIT_BASE64}}" onerror="this.style.display='none'">
+          <span class="initial">{{作者姓氏}}</span>
+        </div>
+        <div class="author-line">
+          <b>{{作者}}</b> {{外文名}}<br>
+          {{身份 · 奖项 · 生卒年}}
+        </div>
+      </div>
+      <h1 class="title">{{书名}}</h1>
+      <div class="subtitle">{{原文书名}} · {{首版年}}</div>
+
+      <dl class="facts">
+        <div class="fact"><dt>译者</dt><dd>{{译者，无则写「无（原著中文）」}}</dd></div>
+        <div class="fact"><dt>出版</dt><dd>{{出版社 · 年份}}</dd></div>
+        <div class="fact"><dt>篇幅</dt><dd>{{页数}} 页 · {{结构}}</dd></div>
+        <div class="fact wide"><dt>读它</dt><dd>{{生活化时长比喻，见 content-spec 的 5 档句式}}</dd></div>
+      </dl>
+
+      <!-- 只写取到的渠道；取不到的一律不显示，不要写「未取到」占位 -->
+      <div class="scores">
+        <div class="score"><b>{{豆瓣分}}</b>豆瓣 · {{人数}}人评</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== L1-a 腰封句（≤45 字；允许改写润色，不标出处） ========== -->
+  <div class="bellyband" id="m1a" data-mod>
+    <!-- 只写句子：不加小标题、不加引号。它未必是引文，加「」会让人以为在引用原书 -->
+    <p>{{一句话内核：精准 + 勾人，45 字内}}</p>
+  </div>
+</section>
+
+<!-- 目录：锚点与 .mod 的 id 一一对应 -->
+<nav class="toc" aria-label="章节跳转">
+  <ul id="tocList">
+    <li><a href="#m1b" aria-current="true"><em>I</em><span>读前定调</span></a></li>
+    <li><a href="#m2a"><em>II</em><span>留存之物</span></a></li>
+    <li><a href="#m2b"><em>III</em><span>经纬脉络</span></a></li>
+    <li><a href="#m3"><em>IV</em><span>句读留痕</span></a></li>
+    <li><a href="#m4a"><em>V</em><span>外部声部</span></a></li>
+    <li><a href="#m4b"><em>VI</em><span>书性画像</span></a></li>
+    <li><a href="#m5"><em>VII</em><span>留白与追问</span></a></li>
+    <li><a href="#m6"><em>VIII</em><span>编校说明</span></a></li>
+  </ul>
+</nav>
+
+<main class="wrap">
+
+<!-- ========== L1-b 判决书（唯一允许主观的块；温柔建议口吻，不给章节清单） ========== -->
+<section class="mod" id="m1b" data-mod>
+  <div class="mod-head">
+    <div class="no" data-no>I</div>
+    <div>
+      <h2>{{章题：按体裁写一句气质定调，例：淹没在诗意里的故事}}</h2>
+    </div>
+  </div>
+
+  <div class="verdict rv">
+    <div class="verdict-badge">阅读定调 · {{值得慢读 / 适合跳读 / 建议深读}}</div>
+    <h3>{{一句具体理由，≤40 字，指向章节或收获}}</h3>
+    <p class="reason">{{把理由展开成 2–3 句，像朋友劝你读或不读那样说话。不要写「深刻」「发人深省」}}</p>
+
+    <div class="vgrid">
+      <div class="vcell wide">
+        <div class="k">读者画像</div>
+        <div class="v">{{2–3 句，只写合拍的读者：处境、当下的困惑、能接受的阅读节奏。不写「谁别读」}}</div>
+      </div>
+      <div class="vcell">
+        <div class="k">落地场景</div>
+        <div class="v">{{一个具体问题或一种具体能力，不是「提升认知」}}</div>
+      </div>
+      <div class="vcell">
+        <div class="k">阅读节律</div>
+        <div class="v">{{一句：哪里快翻、哪里停、先读哪篇；门槛也放这里，像懂你的编辑}}</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== L2-a 内容梳理（非虚构 5–8 条 takeaway；文学换文风技法；工具书换流程） ========== -->
+<section class="mod" id="m2a" data-mod>
+  <div class="mod-head">
+    <div class="no" data-no>II</div>
+    <div>
+      <h2>{{章题：非虚构「可被复述的底层判断」／文学「文字是如何生效的」}}</h2>
+    </div>
+  </div>
+
+  <ol class="tk rv">
+    <!-- 每条三段式：结论（≤40 字，可争论）/ 解释（≤60 字，凭什么）/ 出处。至少 1 条加 <span class="tag back">反直觉</span> -->
+    <li>
+      <div class="concl">{{结论：一句话，可被反驳}}<span class="tag back">反直觉</span></div>
+      <div class="expl">{{解释：作者靠什么撑住它}}</div>
+      <div class="src">{{部分 · 章 · 小节}}</div>
+    </li>
+    <li>
+      <div class="concl">{{结论}}</div>
+      <div class="expl">{{解释}}</div>
+      <div class="src">{{出处}}</div>
+    </li>
+    <li>
+      <div class="concl">{{结论}}</div>
+      <div class="expl">{{解释}}</div>
+      <div class="src">{{出处}}</div>
+    </li>
+    <li>
+      <div class="concl">{{结论}}</div>
+      <div class="expl">{{解释}}</div>
+      <div class="src">{{出处}}</div>
+    </li>
+    <li>
+      <div class="concl">{{结论}}</div>
+      <div class="expl">{{解释}}</div>
+      <div class="src">{{出处}}</div>
+    </li>
+  </ol>
+
+  <!--
+    文学类：每条改成「技法名（结论位）+ 原文例证（expl 位，逐字标位置）+ 他怎么做到的（再加一行 expl）」，3–4 项。
+    工具书类：结论位写动作，expl 写判断标准，src 写常见错误。
+    哲学类：结论位写「它反对的旧概念」，expl 写「它让什么变得可问了」，src 写「它带来的新困难」。
+  -->
+</section>
+
+<!-- ========== L2-b 体裁块（按体裁择一，不叠加） ========== -->
+<section class="mod" id="m2b" data-mod>
+  <div class="mod-head">
+    <div class="no" data-no>III</div>
+    <div>
+      <h2>全书的经纬与支点</h2>
+    </div>
+  </div>
+
+  <div class="specimen rv">
+    <!-- ============================================================
+         L2-b 思维导图 · 六套范式（按体裁整段替换 <svg> 内部，容器与 caption 保留）
+         颗粒度要求见 content-spec「L2-b」：不只画「标题+副题」，要画到
+         结论 / 证据 / 材料 / 判断分支这一层，连线带语义标签。
+
+         节点类型：.snode.core 核心  .snode 支路  .snode.key 关键  .sleaf 叶子
+                   .sev 证据(虚线两行)  .smeta 元信息小字
+         连线类型：.sedge 实线  .sedge.dir 带箭头(推导/导致)  .sedge.weak 弱线(否定/无信息)
+                   线上小字 .sedgelabel 标注关系语义
+
+         【1 论证链】核心主张 → 中间结论(带「凭什么」) → 子结论/叶子 → 证据(实验名+证明了什么)
+         【2 人物关系图】节点=人物，.sedgelabel 标「谁掌握什么信息」，.weak 标「互不知情」
+         【3 时间线】横向，只放改变走向的节点，.smeta 标「依据哪份材料 / 记录者立场」
+         【4 操作流程图】纵向，5–7 步，每步 .sedgelabel 标判断分支(是/否)，菱形或分叉
+         【5 概念谱系】三列对照：旧含义 / 本书含义 / 解决了什么+新困难
+         【6 案例库】每案例五格：公司·处境·做了什么·结果·可迁移
+         短篇集/散文集无贯穿主角 → 改用 .matrix 三列表格(篇名/容器/结尾)，见上方。
+
+         六套完整可复制 SVG 代码在 references/diagram-recipes.md。
+         这里只内置「论证链」一套作尺寸参照，其余五套去那份文档复制。
+         ============================================================ -->
+
+    <!-- 默认示例 = 范式【1 论证链】，细化到 4 层 + 语义连线。
+         换体裁时整段替换本 <svg>，保留外层 .specimen 与 <p class="cap">。 -->
+    <svg viewBox="0 0 680 470" role="img" aria-label="{{图形的一句话描述，读屏用}}">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="var(--primary)" opacity="0.6"/>
+        </marker>
+      </defs>
+
+      <!-- 第一层：核心主张 -->
+      <g class="snode core">
+        <rect x="230" y="20" width="220" height="60" rx="3"></rect>
+        <text class="nm" x="340" y="44" text-anchor="middle">{{核心主张}}</text>
+        <text x="340" y="62" text-anchor="middle">{{一句话补充}}</text>
+      </g>
+
+      <!-- 核心 → 三条支路（带方向箭头） -->
+      <path class="sedge dir" d="M340 80 V108 M110 108 H570 M110 108 V130 M340 108 V130 M570 108 V130"></path>
+
+      <g class="snode">
+        <rect x="20" y="130" width="180" height="56" rx="3"></rect>
+        <text class="nm" x="110" y="152" text-anchor="middle">{{支路一}}</text>
+        <text x="110" y="170" text-anchor="middle">{{凭什么：一句话}}</text>
+      </g>
+      <g class="snode key">
+        <rect x="250" y="130" width="180" height="56" rx="3"></rect>
+        <text class="nm" x="340" y="152" text-anchor="middle">{{支路二 · 关键}}</text>
+        <text x="340" y="170" text-anchor="middle">{{凭什么：一句话}}</text>
+      </g>
+      <g class="snode">
+        <rect x="480" y="130" width="180" height="56" rx="3"></rect>
+        <text class="nm" x="570" y="152" text-anchor="middle">{{支路三}}</text>
+        <text x="570" y="170" text-anchor="middle">{{凭什么：一句话}}</text>
+      </g>
+
+      <!-- 支路 → 子结论（叶子），连线带语义标签 -->
+      <path class="sedge" d="M110 186 V216 M110 216 V244 M110 216 H220"></path>
+      <path class="sedge" d="M340 186 V216 M340 216 H220 M340 216 H460"></path>
+      <path class="sedge" d="M570 186 V216 M570 216 H460"></path>
+      <text class="sedgelabel" x="160" y="212">{{例：可推出}}</text>
+      <text class="sedgelabel" x="400" y="212">{{例：可推出}}</text>
+
+      <g class="sleaf">
+        <rect x="20" y="244" width="150" height="40" rx="3"></rect>
+        <text x="95" y="262" text-anchor="middle">{{子结论 A}}</text>
+        <text x="95" y="276" text-anchor="middle">{{一句话}}</text>
+      </g>
+      <g class="sleaf">
+        <rect x="200" y="244" width="150" height="40" rx="3"></rect>
+        <text x="275" y="262" text-anchor="middle">{{子结论 B}}</text>
+        <text x="275" y="276" text-anchor="middle">{{一句话}}</text>
+      </g>
+      <g class="sleaf">
+        <rect x="440" y="244" width="150" height="40" rx="3"></rect>
+        <text x="515" y="262" text-anchor="middle">{{子结论 C}}</text>
+        <text x="515" y="276" text-anchor="middle">{{一句话}}</text>
+      </g>
+
+      <!-- 子结论 → 证据（虚线框，两行：实验名 + 它证明了什么） -->
+      <path class="sedge" d="M95 284 V312 M275 284 V312 M515 284 V312"></path>
+      <g class="sev">
+        <rect x="20" y="316" width="180" height="54" rx="2"></rect>
+        <text class="nm" x="110" y="338" text-anchor="middle">{{证据名一}}</text>
+        <text x="110" y="356" text-anchor="middle">{{它证明 / 否定了什么}}</text>
+      </g>
+      <g class="sev">
+        <rect x="250" y="316" width="180" height="54" rx="2"></rect>
+        <text class="nm" x="340" y="338" text-anchor="middle">{{证据名二}}</text>
+        <text x="340" y="356" text-anchor="middle">{{它证明 / 否定了什么}}</text>
+      </g>
+      <g class="sev">
+        <rect x="480" y="316" width="180" height="54" rx="2"></rect>
+        <text class="nm" x="570" y="338" text-anchor="middle">{{证据名三}}</text>
+        <text x="570" y="356" text-anchor="middle">{{它证明 / 否定了什么}}</text>
+      </g>
+
+      <!-- 元信息：全图来源口径 -->
+      <text class="smeta" x="340" y="404" text-anchor="middle">{{例：位置按全书结构标注，不按章节顺序；虚线框为实验}}</text>
+      <text class="smeta" x="340" y="420" text-anchor="middle">{{例：哪几格是编者判断，不是书里原话}}</text>
+    </svg>
+    <!-- 图注默认不写：图要自解释（节点带字、连线带语义、底部 .smeta 交代判断）。只有符号确有歧义时才写一句 ≤30 字的提示，否则删掉这行 -->
+  </div>
+</section>
+
+<!-- ========== L3 金句（8–12 张，按传播度选；第一条跨两列且放大；卡片只留原文） ========== -->
+<section class="mod" id="m3" data-mod>
+  <div class="mod-head">
+    <div class="no" data-no>IV</div>
+    <div>
+      <h2>被反复划线的句子</h2>
+    </div>
+  </div>
+
+  <!-- 卡片上只留原文，不放来源声明。出处与传播证据统一写进 VIII 编校说明「句读出处」，不许编数字 -->
+
+  <div class="quotes rv" id="quotes">
+    <article class="qcard main">
+      <span class="mark">“</span>
+      <blockquote>{{主金句：逐字，去掉上下文后仍成立}}</blockquote>
+    </article>
+
+    <article class="qcard">
+      <span class="mark">“</span>
+      <blockquote>{{金句}}</blockquote>
+    </article>
+
+    <article class="qcard">
+      <span class="mark">“</span>
+      <blockquote>{{金句}}</blockquote>
+    </article>
+
+    <article class="qcard">
+      <span class="mark">“</span>
+      <blockquote>{{金句}}</blockquote>
+    </article>
+
+    <article class="qcard">
+      <span class="mark">“</span>
+      <blockquote>{{金句}}</blockquote>
+    </article>
+  </div>
+</section>
+
+<!-- ========== L4-a 书评段（4–6 段，正反各半） ========== -->
+<section class="mod" id="m4a" data-mod>
+  <div class="mod-head">
+    <div class="no" data-no>V</div>
+    <div>
+      <h2>赞誉与质疑的交汇处</h2>
+    </div>
+  </div>
+
+  <div class="reviews rv">
+    <div class="review pos">
+      <p>{{80–200 字的真实读后感受，保留原作者的口气。正面用 .review pos（实线）}}</p>
+      <div class="sign"><span class="who">{{平台 · 作者 · 年份，佚名就写佚名}}</span><span class="camp">代表「{{哪一派}}」派</span></div>
+    </div>
+    <div class="review neg">
+      <p>{{负面段，用 .review neg（虚线）。只有好评视为检索不合格}}</p>
+      <div class="sign"><span class="who">{{平台 · 作者 · 年份}}</span><span class="camp">代表「{{哪一派}}」派</span></div>
+    </div>
+    <div class="review pos">
+      <p>{{正面段}}</p>
+      <div class="sign"><span class="who">{{来源}}</span><span class="camp">代表「{{哪一派}}」派</span></div>
+    </div>
+    <div class="review neg">
+      <p>{{负面段}}</p>
+      <div class="sign"><span class="who">{{来源}}</span><span class="camp">代表「{{哪一派}}」派</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== L4-b 评分雷达（六维 + 三平台真实评分并列） ========== -->
+<section class="mod" id="m4b" data-mod>
+  <div class="mod-head">
+    <div class="no" data-no>VI</div>
+    <div>
+      <h2>六个切面看这本书</h2>
+    </div>
+  </div>
+
+  <div class="radar-wrap rv">
+    <div class="radar">
+      <!--
+        六维固定：可读性 / 信息密度 / 论证强度 / 文笔 / 实用性 / 思想性。
+        先按 content-spec 的打分锚点表逐维对照，再改顶点。
+        半径 = 110 × 分/5；六个轴从正上方顺时针每 60°：
+          轴0 (0,-r)  轴1 (.866r,-.5r)  轴2 (.866r,.5r)
+          轴3 (0,r)   轴4 (-.866r,.5r)  轴5 (-.866r,-.5r)
+        .poly 的 points 按轴 0→5 写；五圈网格六边形是固定的，不要动。
+      -->
+      <svg viewBox="-160 -152 320 304" role="img" aria-label="六维评分雷达：{{六维分值，读屏用}}">
+        <polygon class="grid" points="0,-110 95.3,-55 95.3,55 0,110 -95.3,55 -95.3,-55"></polygon>
+        <polygon class="grid" points="0,-88 76.2,-44 76.2,44 0,88 -76.2,44 -76.2,-44"></polygon>
+        <polygon class="grid" points="0,-66 57.2,-33 57.2,33 0,66 -57.2,33 -57.2,-33"></polygon>
+        <polygon class="grid" points="0,-44 38.1,-22 38.1,22 0,44 -38.1,22 -38.1,-22"></polygon>
+        <polygon class="grid" points="0,-22 19.1,-11 19.1,11 0,22 -19.1,11 -19.1,-11"></polygon>
+        <line class="axis" x1="0" y1="0" x2="0" y2="-110"></line>
+        <line class="axis" x1="0" y1="0" x2="95.3" y2="-55"></line>
+        <line class="axis" x1="0" y1="0" x2="95.3" y2="55"></line>
+        <line class="axis" x1="0" y1="0" x2="0" y2="110"></line>
+        <line class="axis" x1="0" y1="0" x2="-95.3" y2="55"></line>
+        <line class="axis" x1="0" y1="0" x2="-95.3" y2="-55"></line>
+
+        <polygon class="poly" points="{{六个顶点，按轴 0→5}}"></polygon>
+        <circle class="pt" cx="0" cy="{{轴0}}"></circle>
+        <circle class="pt" cx="{{轴1x}}" cy="{{轴1y}}"></circle>
+        <circle class="pt" cx="{{轴2x}}" cy="{{轴2y}}"></circle>
+        <circle class="pt" cx="0" cy="{{轴3}}"></circle>
+        <circle class="pt" cx="{{轴4x}}" cy="{{轴4y}}"></circle>
+        <circle class="pt" cx="{{轴5x}}" cy="{{轴5y}}"></circle>
+
+        <text class="lbl" x="0" y="-120" text-anchor="middle">可读性<tspan class="val" dx="5">{{分}}</tspan></text>
+        <text class="lbl" x="103" y="-60" text-anchor="start">信息密度<tspan class="val" dx="5">{{分}}</tspan></text>
+        <text class="lbl" x="103" y="66" text-anchor="start">论证强度<tspan class="val" dx="5">{{分}}</tspan></text>
+        <text class="lbl" x="0" y="126" text-anchor="middle">文笔<tspan class="val" dx="5">{{分}}</tspan></text>
+        <text class="lbl" x="-103" y="66" text-anchor="end">实用性<tspan class="val" dx="-5">{{分}}</tspan></text>
+        <text class="lbl" x="-103" y="-60" text-anchor="end">思想性<tspan class="val" dx="-5">{{分}}</tspan></text>
+      </svg>
+    </div>
+
+    <div class="plat">
+      <h4>平台评分</h4>
+      <!-- 有几家写几家；没取到的整行删掉 -->
+      <div class="prow"><div class="pn">豆瓣</div><div class="pv">{{分}}</div><div class="pm">{{人数}}人评价 · {{版本}}</div></div>
+    </div>
+  </div>
+
+  <!-- caption 固定文案，不许改写 -->
+  <p class="caption">六维坐标为编者判断，非统计抽样；右侧为平台评分。</p>
+
+  <ul class="scorelist">
+    <li><b>可读性 {{分}}</b><span>{{一句依据，对照打分锚点}}</span></li>
+    <li><b>信息密度 {{分}}</b><span>{{依据}}</span></li>
+    <li><b>论证强度 {{分}}</b><span>{{依据}}</span></li>
+    <li><b>文笔 {{分}}</b><span>{{依据}}</span></li>
+    <li><b>实用性 {{分}}</b><span>{{依据}}</span></li>
+    <li><b>思想性 {{分}}</b><span>{{依据}}</span></li>
+  </ul>
+</section>
+
+<!-- ========== L5 读前自问（4–6 个，三层：关于自己 / 关于这本书 / 带着什么读） ========== -->
+<section class="mod" id="m5" data-mod>
+  <div class="mod-head">
+    <div class="no" data-no>VII</div>
+    <div>
+      <h2>翻开之前，先问自己</h2>
+    </div>
+  </div>
+
+  <div class="qsets rv">
+    <div class="qset">
+      <div class="k">关于自己</div>
+      <ol>
+        <li>{{读者已有的经验、感受、处境，不需要读过书就能答}}</li>
+        <li>{{1–2 个}}</li>
+      </ol>
+    </div>
+    <div class="qset">
+      <div class="k">关于这本书</div>
+      <ol>
+        <li>{{读者此刻对这本书的预期、怀疑、先入为主的印象}}</li>
+        <li>{{1–2 个}}</li>
+      </ol>
+    </div>
+    <div class="qset">
+      <div class="k">带着什么读</div>
+      <ol>
+        <li>{{读的时候该留意什么、记下什么}}</li>
+        <li>{{1–2 个}}</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ========== L6 可信度声明（全部可数） ========== -->
+<section class="mod" id="m6" data-mod>
+  <div class="mod-head">
+    <div class="no" data-no>VIII</div>
+    <div>
+      <h2>来源、边界与核对记录</h2>
+    </div>
+  </div>
+
+  <div class="trust rv">
+    <dl>
+      <dt>引文来历</dt>
+      <dd>{{A 有原文 / B 只有书名 / 半 有用户笔记}}。{{一句说明引文从哪来}}</dd>
+      <dt>待核条数</dt>
+      <dd><span class="warn">{{N}} 条</span> — {{逐项列出：哪几块、各几条}}</dd>
+      <dt>判断所在</dt>
+      <dd>{{L1-b 判决 · L2 结论措辞 · L4-b 六维分数 · L5 全部问题}}（L1-a 的改写也记在这里）</dd>
+      <dt>资料来源</dt>
+      <dd>{{用了哪几个平台}}。检索日期 {{YYYY-MM-DD}}。</dd>
+      <dt>未及之处</dt>
+      <dd>{{肖像 / 某平台评分 / 划线数据 / 封面走了兜底，都写在这里}}</dd>
+      <dt>编校日期</dt>
+      <dd class="mono">{{YYYY-MM-DD}}</dd>
+    </dl>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap footer">
+  <p>这份档案由 book-dossier 生成。配色取自{{封面上那件东西}}——{{为什么压低了饱和度，一句人话}}。那道{{母题的长相}}来自{{它和这本书的关系}}，出现在{{具体三处}}。<br>
+  配色 token 来自 palette.py，对比度已过 AA。</p>
+</footer>
+
+<button class="totop" id="toTop" aria-label="回到顶部">↑</button>
+
+<script>
+(function(){
+  var $=function(s,r){return (r||document).querySelector(s)},
+      $$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+  var reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /* 本地记忆：file:// 下 localStorage 可能被拒，全部 try/catch 静默降级 */
+  var KEY="bd:"+document.title+":";
+  function ls(k,v){
+    try{
+      if(v===undefined){var r=localStorage.getItem(KEY+k);return r===null?null:r}
+      localStorage.setItem(KEY+k,v);return v;
+    }catch(e){return null}
+  }
+
+  /* 进度 */
+  var prog=$("#prog");
+  function onScroll(){
+    var h=document.documentElement.scrollHeight-innerHeight;
+    prog.style.width=(h>0?Math.min(1,scrollY/h)*100:0)+"%";
+    $("#toTop").classList.toggle("on", scrollY>innerHeight*.9);
+  }
+  addEventListener("scroll",onScroll,{passive:true});addEventListener("resize",onScroll);onScroll();
+
+  /* 主题 */
+  $("#themeBtn").addEventListener("click",function(){
+    var d=document.documentElement.getAttribute("data-theme")==="dark";
+    var next=d?"light":"dark";
+    document.documentElement.setAttribute("data-theme",next);
+    ls("theme",next);
+  });
+
+  /* 目录高亮 */
+  var links=$$("#tocList a"), map={};
+  links.forEach(function(a){map[a.getAttribute("href").slice(1)]=a});
+  var io=new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      if(!e.isIntersecting)return;
+      links.forEach(function(a){a.removeAttribute("aria-current")});
+      var a=map[e.target.id];
+      if(a){a.setAttribute("aria-current","true");
+        var box=a.parentNode.parentNode,r=a.offsetLeft-box.clientWidth/2;
+        box.scrollTo({left:Math.max(0,r),behavior:reduce?"auto":"smooth"});}
+    });
+  },{rootMargin:"-42% 0px -52% 0px"});
+  $$(".mod").forEach(function(m){io.observe(m)});
+  /* 目录横滑边缘状态：滚到末尾就撤掉右边渐隐 */
+  var tocUl=$("#tocList");
+  function tocEdge(){
+    var max=tocUl.scrollWidth-tocUl.clientWidth;
+    tocUl.classList.toggle("at-end", max<=0 || tocUl.scrollLeft>=max-2);
+    tocUl.classList.toggle("at-start", tocUl.scrollLeft<=2);
+  }
+  tocUl.addEventListener("scroll",tocEdge,{passive:true});
+  addEventListener("resize",tocEdge);tocEdge();
+
+  /* 入场：观察器驱动 + 两道兜底，任何环境下内容最终可见 */
+  var rvs=$$(".rv");
+  function reveal(el){el.classList.add("in")}
+  if(reduce||!("IntersectionObserver" in window)){rvs.forEach(reveal)}
+  else{
+    var io2=new IntersectionObserver(function(es){
+      es.forEach(function(e){if(e.isIntersecting){reveal(e.target);io2.unobserve(e.target)}});
+    },{rootMargin:"0px 0px -6% 0px"});
+    rvs.forEach(function(el){io2.observe(el)});
+    /* 兜底一：视口内该显示却还透明的，900ms 后补上（截图、打印、回调丢失） */
+    setTimeout(function(){
+      rvs.forEach(function(el){
+        if(el.classList.contains("in"))return;
+        var r=el.getBoundingClientRect();
+        if(r.top<innerHeight*.98&&r.bottom>0)reveal(el);
+      });
+    },900);
+    /* 兜底二：观察器完全没工作（一个都没显示）→ 全量显示 */
+    setTimeout(function(){if(!$$(".rv.in").length)rvs.forEach(reveal)},1600);
+    /* 兜底三：滚动时补显示视口内漏掉的（旧浏览器 IO 偶发不回调） */
+    var pend=rvs.slice();
+    addEventListener("scroll",function(){
+      if(!pend.length)return;
+      pend=pend.filter(function(el){
+        if(el.classList.contains("in"))return false;
+        var r=el.getBoundingClientRect();
+        if(r.top<innerHeight*.98&&r.bottom>0){reveal(el);return false}
+        return true;
+      });
+    },{passive:true});
+  }
+  $$(".qcard").forEach(function(c,i){setTimeout(function(){c.classList.add("is-in")},120+i*90)});
+
+  /* 已读打点 */
+  var rc=$("#rc"), mods=$$("[data-mod]"), done={};
+  try{done=JSON.parse(ls("read")||"{}")||{}}catch(e){done={}}
+  var numbered=mods.filter(function(m){return $("[data-no]",m)});
+  $("#rcT").textContent=numbered.length;
+  function sync(){var n=Object.keys(done).filter(function(k){return done[k]}).length;rc.textContent=n}
+  mods.forEach(function(m){
+    var no=$("[data-no]",m); if(!no)return;
+    if(done[m.id]){no.dataset.read="1";no.classList.add("done")}
+    no.style.cursor="pointer";no.title="点一下标记已读";
+    no.addEventListener("click",function(){
+      var k=m.id;done[k]=!done[k];
+      no.dataset.read=done[k]?"1":"0";
+      no.classList.toggle("done",!!done[k]);
+      ls("read",JSON.stringify(done));
+      sync();
+    });
+  });
+
+
+  /* 封面降级 */
+  var img=$("#coverImg");
+  img.addEventListener("error",function(){$("#plate").classList.add("no-cover")});
+
+  $("#toTop").addEventListener("click",function(){scrollTo({top:0,behavior:reduce?"auto":"smooth"})});
+})();
+</script>
+
+<script>
+/* 重型图谱交互：缩放 / 重置 / 全屏 / 大纲 / 节点高亮 */
+(function(){
+  var map=document.getElementById('deepMap'); if(!map) return;
+  var canvas=document.getElementById('mapCanvas'),
+      svg=canvas.querySelector('svg'),
+      outline=document.getElementById('mapOutline'),
+      scale=1;
+  function apply(){ svg.style.transform='scale('+scale+')'; }
+  map.querySelector('.map-tools').addEventListener('click',function(e){
+    var b=e.target.closest('button[data-act]'); if(!b) return;
+    var act=b.getAttribute('data-act');
+    if(act==='zoom-in'){ scale=Math.min(2.4,scale+0.2); apply(); }
+    else if(act==='zoom-out'){ scale=Math.max(0.8,scale-0.2); apply(); }
+    else if(act==='reset'){ scale=1; apply(); canvas.scrollLeft=0; canvas.scrollTop=0; }
+    else if(act==='full'){ canvas.classList.toggle('is-full');
+      b.textContent=canvas.classList.contains('is-full')?'✕ 退出':'⛶ 全屏'; }
+    else if(act==='outline'){ var hid=outline.hasAttribute('hidden');
+      if(hid){outline.removeAttribute('hidden');canvas.style.display='none';}
+      else{outline.setAttribute('hidden','');canvas.style.display='';}
+      b.setAttribute('aria-expanded',String(hid)); }
+  });
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&canvas.classList.contains('is-full')){
+      canvas.classList.remove('is-full');
+      var b=map.querySelector('[data-act="full"]'); if(b) b.textContent='⛶ 全屏';
+    }
+  });
+  var adj=window.__mapAdj||{ l1:['l2a','l2b','l2c','e12'],
+    l2a:['l1','l3a','e12','e23a'], l2b:['l1','l3b','e12','e23b'], l2c:['l1','l3c','e12','e23c'],
+    l3a:['l2a','l4a','e23a','e34'], l3b:['l2b','l4b','e23b','e34'], l3c:['l2c','l4c','e23c','e34'],
+    l4a:['l3a','e34'], l4b:['l3b','e34'], l4c:['l3c','e34'] }};
+  svg.addEventListener('click',function(e){
+    var g=e.target.closest('[data-node]');
+    if(!g){ map.removeAttribute('data-focus');
+      svg.querySelectorAll('.is-lit').forEach(function(n){n.classList.remove('is-lit')}); return; }
+    var id=g.getAttribute('data-node');
+    if(map.getAttribute('data-focus')===id){ map.removeAttribute('data-focus');
+      svg.querySelectorAll('.is-lit').forEach(function(n){n.classList.remove('is-lit')}); return; }
+    var set=[id].concat(adj[id]||[]);
+    map.setAttribute('data-focus',id);
+    svg.querySelectorAll('[data-node],[data-edge]').forEach(function(n){
+      var k=n.getAttribute('data-node')||n.getAttribute('data-edge');
+      n.classList.toggle('is-lit',set.indexOf(k)>-1);
+    });
+  });
+})();
+</script>
+
+</body>
+</html>
